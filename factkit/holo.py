@@ -136,6 +136,11 @@ class ReadOnlyStore:
             self._conn.row_factory = sqlite3.Row
             return [dict(r) for r in self._conn.execute(sql, params)]
 
+    def _one(self, sql: str, params=()) -> dict | None:
+        """First row as a dict, or None. Reads only; writes stay refused."""
+        rows = self.read(sql, params)
+        return rows[0] if rows else None
+
     def count_facts(self) -> int:
         row = self._connection().execute("SELECT COUNT(*) AS n FROM facts").fetchone()
         return int(row["n"] if row else 0)
@@ -914,6 +919,8 @@ def apply_conflict(store, pair: dict, *, dry_run: bool = True, batch_id: str | N
     if dry_run:
         return {"ok": True, "dry_run": True, "keep": keep_id, "retire": retire_id,
                 "action": "update keep + remove retire"}
+    if not callable(getattr(store, "update_fact", None)):
+        raise AttributeError(f"{type(store).__name__} object has no write path (update_fact)")
 
     # 0. record when the old claim stopped and the kept one started, before
     #    the tombstone snapshots and the retirement deletes the row
@@ -1009,6 +1016,8 @@ def apply_merge(store, pair: dict, *, dry_run: bool = True, batch_id: str | None
     keep_id, retire_id = int(pair["keep"]), int(pair["retire"])
     if dry_run:
         return {"ok": True, "dry_run": True, "keep": keep_id, "retire": retire_id}
+    if not callable(getattr(store, "update_fact", None)):
+        raise AttributeError(f"{type(store).__name__} object has no write path (update_fact)")
     keep = store._one("SELECT content FROM facts WHERE fact_id = ?", (keep_id,))
     retire = store._one("SELECT content FROM facts WHERE fact_id = ?", (retire_id,))
     if keep is None or retire is None:

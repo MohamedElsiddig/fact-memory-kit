@@ -264,6 +264,10 @@ Import skips duplicates, validates trust scores, and never overwrites. Use
 | `database is locked` | two writers | retry; WAL is on, keep writes short |
 | dashboard returns 401 | token configured, request has none | send `Authorization: Bearer <token>` or open `/?token=...` |
 | dashboard shows nothing | server started against another `FACTKIT_DB` | check `factkit doctor` |
+| `table facts has no column named source` | `factkit add` against a companion Hermes store: the provider's schema has no `source` column | add through `fact_store` (the provider API) or `MemoryStore.add_fact_status`, not `factkit add` |
+| user chat fragments appear as facts | holographic `auto_extract` is on and its regex stores raw sentences at trust −0.1 | set `plugins.hermes-memory-store.auto_extract false`, then delete the low-trust batch |
+| `gate` fails right after facts were deleted/reseeded | `golden.json` still points at ids from the old corpus | `factkit golden-write`, then `gate` again |
+| orphan `fact_embeddings` rows | the provider's `remove_fact` relies on `ON DELETE CASCADE`, but `foreign_keys` is off by default | `DELETE FROM fact_embeddings WHERE fact_id NOT IN (SELECT fact_id FROM facts)` |
 
 ## 10. What not to do
 

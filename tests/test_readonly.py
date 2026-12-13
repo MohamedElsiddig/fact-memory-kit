@@ -23,6 +23,51 @@ def test_reads_facts(tmp_path):
     assert ro.count_facts() == 1
 
 
+def test_one_returns_a_row_dict_or_none(tmp_path):
+    ro = holo.ReadOnlyStore(_db(tmp_path))
+    row = ro._one("SELECT fact_id, content FROM facts")
+    assert isinstance(row, dict) and row["content"].startswith("Atlas Server")
+    assert ro._one("SELECT fact_id FROM facts WHERE fact_id = -1") is None
+
+
+def test_apply_conflict_dry_run_works_on_readonly_store(tmp_path):
+    path = tmp_path / "conflict.db"
+    store = Store(path)
+    keep, _ = store.add_fact_status("Atlas transcriber listens on 8010",
+                                    category="entity", trust=0.9, entities=[])
+    retire, _ = store.add_fact_status("Atlas transcriber listens on 8011",
+                                      category="entity", trust=0.9, entities=[])
+    store.close()
+
+    ro = holo.ReadOnlyStore(path)
+    before = ro.count_facts()
+    pair = {"keep": keep, "retire": retire, "diffs": [{"slot": "port"}]}
+
+    out = holo.apply_conflict(ro, pair, dry_run=True)
+
+    assert out["ok"] is True and out["dry_run"] is True
+    assert ro.count_facts() == before
+
+
+def test_maintain_dry_run_works_on_readonly_store(tmp_path):
+    path = tmp_path / "maintain.db"
+    store = Store(path)
+    store.add_fact_status("Test Node alpha runs on port 7000", category="tool",
+                          trust=0.7, entities=["Test Node alpha"])
+    store.add_fact_status("Test Node alpha runs on port 7001", category="tool",
+                          trust=0.8, entities=["Test Node alpha"])
+    for i in range(3):
+        store.add_fact_status(f"Filler fact number {i}", category="tool", trust=0.5, entities=[])
+    store.close()
+
+    ro = holo.ReadOnlyStore(path)
+    before = ro.count_facts()
+    out = holo.maintain(ro, dry_run=True)
+
+    assert out["candidates"] == 1 and out["proposed"] == 1 and out["applied"] == 0
+    assert ro.count_facts() == before
+
+
 def test_reports_its_path(tmp_path):
     db = _db(tmp_path)
     assert holo.ReadOnlyStore(db).db_path == str(db)
