@@ -80,7 +80,8 @@ sha256_stdin() {
 }
 
 render_shim() {
-  sed "s|@FACTKIT_REPO@|$repo|g" "$shim_src"
+  local esc=${repo//\\/\\\\}; esc=${esc//&/\\&}; esc=${esc//|/\\|}
+  sed "s|@FACTKIT_REPO@|$esc|g" "$shim_src"
 }
 
 # files owned by the plugin's own update channel, not by this manifest:
@@ -182,6 +183,17 @@ if [ "$check" -eq 1 ]; then
   exit 1
 fi
 
+if [ "$bin" -eq 1 ]; then
+  if [ -f "$shim_dst" ] && ! grep -q 'factkit-shim v1' "$shim_dst"; then
+    echo "install.sh: refusing to overwrite foreign file: $shim_dst (no factkit-shim v1 marker)" >&2
+    exit 1
+  fi
+  [ -f "$shim_src" ] || { echo "install.sh: shim source missing: $shim_src" >&2; exit 2; }
+  mkdir -p "$bin_dir"
+  render_shim > "$shim_dst.tmp" && chmod 755 "$shim_dst.tmp" && mv "$shim_dst.tmp" "$shim_dst"
+  echo "installed shim to $shim_dst"
+fi
+
 mkdir -p "$dest/factkit"
 
 # manifest-driven copy: plugin entry point, manifest, and vendored modules
@@ -208,14 +220,3 @@ fi
 
 echo "installed to $dest"
 echo "next: hermes plugins enable factkit"
-
-if [ "$bin" -eq 1 ]; then
-  if [ -f "$shim_dst" ] && ! grep -q 'factkit-shim v1' "$shim_dst"; then
-    echo "install.sh: refusing to overwrite foreign file: $shim_dst (no factkit-shim v1 marker)" >&2
-    exit 1
-  fi
-  mkdir -p "$bin_dir"
-  render_shim > "$shim_dst"
-  chmod 755 "$shim_dst"
-  echo "installed shim to $shim_dst"
-fi
