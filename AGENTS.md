@@ -9,6 +9,12 @@ You are an agent with shell access. This file is your operating manual for
   Change `integrations/hermes/factkit/` (or the module it vendors), then run
   `bash integrations/hermes/factkit/install.sh` and confirm with
   `install.sh --check` / `factkit plugin-status` (both must print MATCH).
+- The `factkit` on `PATH` is a shim the installer writes, not something to hand-edit:
+  `bash integrations/hermes/factkit/install.sh --bin` renders
+  `integrations/hermes/factkit/factkit-shim` into `${FACTKIT_BIN_DIR:-$HOME/.local/bin}/factkit`
+  (mode 755, repo path baked in, key read from the plugin config at run time) and
+  `install.sh --check --bin` verifies it. It refuses to overwrite a file without
+  the `# factkit-shim v1` marker.
 - Never patch `~/.hermes/plugins/holographic`; provider updates overwrite it.
   All writes go through its `MemoryStore` API.
 - Embedding calls are capped at 1.5s and guarded by a breaker. Do not raise the
@@ -50,6 +56,19 @@ python3 -m venv .venv
 Add `.venv/bin` to `PATH`, or call `.venv/bin/factkit` explicitly. The only
 runtime dependency is the Python standard library (3.10+).
 
+The CLI reads its settings from environment variables only, so if you want a bare
+`factkit` that already points at the live store, install the shim instead of
+exporting variables by hand:
+
+```bash
+bash integrations/hermes/factkit/install.sh --bin   # ${FACTKIT_BIN_DIR:-~/.local/bin}/factkit, mode 755
+bash integrations/hermes/factkit/install.sh --check --bin   # verify it, OK or DRIFT
+```
+
+The shim sets `FACTKIT_DB`, the embedding endpoint/model and reads the API key
+from the plugin `config.yaml`; caller environment and `--db` still win. Without
+it, pass those settings on every call — which is what the cron jobs do.
+
 Verify:
 
 ```bash
@@ -62,7 +81,10 @@ still works — every read path degrades to BM25.
 
 ## 2. Point it at an embedding server
 
-Any OpenAI-compatible `/v1/embeddings` endpoint works. For a local server:
+Any OpenAI-compatible `/v1/embeddings` endpoint works. With the shim installed
+(`install.sh --bin`) these three are already set for the live store, so this
+section is for a checkout with no shim, or to override its defaults. For a local
+server:
 
 ```bash
 export FACTKIT_EMBED_BASE_URL=http://127.0.0.1:1234/v1
@@ -268,6 +290,8 @@ Import skips duplicates, validates trust scores, and never overwrites. Use
 | user chat fragments appear as facts | holographic `auto_extract` is on and its regex stores raw sentences at trust −0.1 | set `plugins.hermes-memory-store.auto_extract false`, then delete the low-trust batch |
 | `gate` fails right after facts were deleted/reseeded | `golden.json` still points at ids from the old corpus | `factkit golden-write`, then `gate` again |
 | orphan `fact_embeddings` rows | the provider's `remove_fact` relies on `ON DELETE CASCADE`, but `foreign_keys` is off by default | `DELETE FROM fact_embeddings WHERE fact_id NOT IN (SELECT fact_id FROM facts)` |
+| `factkit doctor` shows `~/.factkit/facts.db` and a refused `127.0.0.1:1234` embedder | no shim on `PATH`, so the CLI fell back to the standalone defaults | `bash integrations/hermes/factkit/install.sh --bin`, then re-run `doctor` (expect `~/.hermes/memory_store.db`) |
+| `install.sh --bin` refuses to overwrite `factkit` | a foreign binary or hand-written shim sits at the target and lacks the `# factkit-shim v1` marker | remove or rename that file deliberately, then re-run `--bin`; the installer will not clobber it for you |
 
 ## 10. What not to do
 

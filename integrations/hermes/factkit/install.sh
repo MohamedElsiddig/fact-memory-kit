@@ -7,19 +7,23 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-usage: install.sh [--check]
+usage: install.sh [--check] [--bin]
 
   (no args)  install or refresh $HOME/.hermes/plugins/factkit
   --check    compare the installed plugin files with this checkout; prints
              OK, or one DRIFT <file> line per mismatch, and exits 1 on drift.
              Never writes anything.
+  --bin      install or verify the PATH shim at
+             ${FACTKIT_BIN_DIR:-$HOME/.local/bin}/factkit
 USAGE
 }
 
 check=0
+bin=0
 for arg in "$@"; do
   case "$arg" in
     --check) check=1 ;;
+    --bin) bin=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "install.sh: unknown argument: $arg" >&2; usage >&2; exit 2 ;;
   esac
@@ -29,6 +33,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 plugins="${HERMES_PLUGINS:-$HOME/.hermes/plugins}"
 dest="$plugins/factkit"
+bin_dir="${FACTKIT_BIN_DIR:-$HOME/.local/bin}"
+shim_src="$here/factkit-shim"
+shim_dst="$bin_dir/factkit"
 
 manifest="$here/manifest.txt"
 if [ ! -f "$manifest" ]; then
@@ -62,6 +69,18 @@ sha256() {
   else
     shasum -a 256 "$1" | awk '{print $1}'
   fi
+}
+
+sha256_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  else
+    shasum -a 256 | awk '{print $1}'
+  fi
+}
+
+render_shim() {
+  sed "s|@FACTKIT_REPO@|$repo|g" "$shim_src"
 }
 
 # files owned by the plugin's own update channel, not by this manifest:
@@ -143,6 +162,18 @@ if [ "$check" -eq 1 ]; then
     done
   fi
 
+  if [ "$bin" -eq 1 ]; then
+    if [ ! -f "$shim_src" ]; then
+      echo "DRIFT factkit (shim)"
+      echo "  missing repo source: $shim_src" >&2
+      drift=1
+    elif [ ! -f "$shim_dst" ] || [ "$(render_shim | sha256_stdin)" != "$(sha256 "$shim_dst")" ]; then
+      echo "DRIFT factkit (shim)"
+      echo "  run install.sh --bin to install the PATH shim: $shim_dst" >&2
+      drift=1
+    fi
+  fi
+
   if [ "$drift" -eq 0 ]; then
     echo "OK"
     exit 0
@@ -177,3 +208,14 @@ fi
 
 echo "installed to $dest"
 echo "next: hermes plugins enable factkit"
+
+if [ "$bin" -eq 1 ]; then
+  if [ -f "$shim_dst" ] && ! grep -q 'factkit-shim v1' "$shim_dst"; then
+    echo "install.sh: refusing to overwrite foreign file: $shim_dst (no factkit-shim v1 marker)" >&2
+    exit 1
+  fi
+  mkdir -p "$bin_dir"
+  render_shim > "$shim_dst"
+  chmod 755 "$shim_dst"
+  echo "installed shim to $shim_dst"
+fi

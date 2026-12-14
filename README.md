@@ -66,6 +66,30 @@ modules it needs (`holo`, `config`, `embed`, `vectors`, `units`, `embedcache`,
 exits 1 on drift. The `holographic`
 provider is not modified, so its updates cannot overwrite this.
 
+The `factkit` CLI takes its settings from environment variables only, so a bare
+`factkit` on `PATH` also needs `FACTKIT_DB` and an embedding endpoint. Install the
+shim that supplies them:
+
+```bash
+bash integrations/hermes/factkit/install.sh --bin
+```
+
+It renders `integrations/hermes/factkit/factkit-shim` with this checkout's
+absolute path and writes it to `${FACTKIT_BIN_DIR:-$HOME/.local/bin}/factkit`
+(mode `755`). The shim sets `FACTKIT_DB=~/.hermes/memory_store.db`, the llm.local
+endpoint and model, and reads the API key out of the plugin `config.yaml` at run
+time — no key is copied into it. Caller environment and `--db` still win. It
+refuses to overwrite a `factkit` it did not write (detected by the
+`# factkit-shim v1` marker), and `install.sh --check --bin` reports the shim as
+drift when it is missing or stale. `--check` without `--bin` is unchanged, so
+installs that never wanted a PATH shim keep passing it.
+
+Without the shim, pass the settings explicitly — that is what the cron jobs do:
+
+```bash
+FACTKIT_DB=~/.hermes/memory_store.db factkit embed
+```
+
 Configure the endpoint in `~/.hermes/plugins/factkit/config.yaml` (mode `600`):
 
 ```yaml
