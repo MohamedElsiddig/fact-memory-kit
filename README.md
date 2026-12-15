@@ -76,7 +76,7 @@ bash integrations/hermes/factkit/install.sh --bin
 
 It renders `integrations/hermes/factkit/factkit-shim` with this checkout's
 absolute path and writes it to `${FACTKIT_BIN_DIR:-$HOME/.local/bin}/factkit`
-(mode `755`). The shim sets `FACTKIT_DB=~/.hermes/memory_store.db`, the llm.local
+(mode `755`). The shim sets `FACTKIT_DB=~/.hermes/memory_store.db`, the llm.internal
 endpoint and model, and reads the API key out of the plugin `config.yaml` at run
 time — no key is copied into it. Caller environment and `--db` still win. It
 refuses to overwrite a `factkit` it did not write (detected by the
@@ -267,7 +267,7 @@ factkit holo decay      --db $DB                  # bands by effective trust, re
 factkit holo provenance --db $DB                  # hash diff: changed / new / missing
 factkit holo provenance --db $DB --apply          # backfill rows for untracked facts
 factkit holo prose      --db $DB --apply --limit 10 \
-        --llm-url https://llm.local/v1 --llm-model <chat-model>
+        --llm-url https://llm.internal/v1 --llm-model <chat-model>
 ```
 
 `decay` never rewrites `trust_score`: it reports what age does to it. Provenance

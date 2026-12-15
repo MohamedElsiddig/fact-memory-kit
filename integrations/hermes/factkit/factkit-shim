@@ -13,7 +13,7 @@ if [ ! -x "$FACTKIT_BIN" ]; then
 fi
 
 : "${FACTKIT_DB:=$HOME/.hermes/memory_store.db}"
-: "${FACTKIT_EMBED_BASE_URL:=https://llm.local/v1}"
+: "${FACTKIT_EMBED_BASE_URL:=https://llm.internal/v1}"
 : "${FACTKIT_EMBED_MODEL:=text-embedding-nomic-embed-text-v1.5}"
 
 if [ -z "${FACTKIT_EMBED_API_KEY:-}" ] && [ -r "$HOME/.hermes/plugins/factkit/config.yaml" ]; then

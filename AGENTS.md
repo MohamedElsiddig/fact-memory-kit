@@ -180,7 +180,7 @@ factkit holo approve    --db $DB --code 1a2b --reject  # status only, facts unto
 
 factkit holo decay      --db $DB                       # age bands, read-only
 factkit holo provenance --db $DB [--apply]             # hash diff vs provider writes
-factkit holo prose      --db $DB --apply --llm-url https://llm.local/v1 --llm-model <id>
+factkit holo prose      --db $DB --apply --llm-url https://llm.internal/v1 --llm-model <id>
 factkit holo metrics    --db $DB --smoke <cases.json>  # hit@k + MRR, exit 1 when the gate fails
 factkit holo limits     --db $DB [--apply]             # prune tombstones/audit, vacuum
 factkit holo asof       --db $DB --text "<query>" --as-of 2026-03-01
@@ -190,7 +190,7 @@ factkit holo migrate    --db $DB [--verify] [--apply]      # second model, addit
 factkit holo relations  --db $DB [--src N --dst M --rel R --apply]
 factkit holo hops       --db $DB --text "<query>" --depth 2
 factkit holo hrr        --db $DB --smoke <cases.json>      # A/B; exit 1 unless it wins both (currently loses, do not wire)
-factkit holo rerank     --db $DB --text "<query>" --llm-url https://llm.local/v1 --llm-model <id>
+factkit holo rerank     --db $DB --text "<query>" --llm-url https://llm.internal/v1 --llm-model <id>
 factkit holo ns         --db $DB [--namespace X --assign-id N] [--text "<query>"]
 ```
 
