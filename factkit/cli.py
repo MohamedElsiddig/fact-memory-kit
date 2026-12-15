@@ -803,7 +803,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ask the local LLM to judge prose contradictions (proposals only)")
     p.add_argument("--llm-model", default=None, help="override the adjudicator model")
     p.add_argument("--llm-url", default=None, metavar="URL",
-                   help="override the adjudicator base URL (e.g. https://llm.local/v1)")
+                   help="override the adjudicator base URL (e.g. https://llm.internal/v1)")
     p.add_argument("--auto", action="store_true", help="allow the policy's auto-apply class")
     p.add_argument("--limit", type=int, default=None, help="cap applied changes in this run")
     p.add_argument("--smoke", metavar="JSON", default=None,
